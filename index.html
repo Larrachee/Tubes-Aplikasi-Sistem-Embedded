@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edge Energy Audit Logger</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #dfe3e8;
+      --text-main: #1c2430;
+      --text-muted: #637381;
+      --accent: #1f4e78;
+      --ok: #1b6e42;
+      --ok-bg: #eaf5ef;
+      --warn: #b42318;
+      --warn-bg: #fef3f2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .status-pill {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .status-pill.normal { color: var(--ok); background: var(--ok-bg); border-color: #b7dfc9; }
+    .status-pill.anomaly { color: var(--warn); background: var(--warn-bg); border-color: #fecdca; }
+
+    button {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    button:hover { background: #eef1f5; }
+
+    .section-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .grid-charts {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    @media (max-width: 820px) {
+      .grid-charts { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 18px;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .card-value {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      font-size: 1.65rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .card-unit {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-left: 4px;
+    }
+
+    .card-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 240px;
+      width: 100%;
+      margin-top: 8px;
+    }
+
+    .table-wrapper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    th {
+      background: #fafbfc;
+      color: var(--text-muted);
+      font-weight: 600;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 14px;
+      border-bottom: 1px solid #eef0f2;
+      font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr.row-anomaly { background-color: var(--warn-bg); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      font-family: sans-serif;
+      font-weight: 600;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+
+    .empty-state {
+      padding: 32px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Edge Energy Audit Logger</h1>
+        <p id="last-sync">Menunggu data pertama dari perangkat...</p>
+      </div>
+      <div class="header-actions">
+        <span id="system-status" class="status-pill">Status: Menunggu</span>
+        <button onclick="exportCSV()">Unduh CSV</button>
+        <button onclick="clearLogs()">Reset Log</button>
+      </div>
+    </header>
+
+    <div class="section-label">Parameter Kelistrikan Terkini</div>
+    <div class="grid-4">
+      <div class="card">
+        <div class="card-title">Tegangan (RMS)</div>
+        <div class="card-value"><span id="val-voltage">--</span><span class="card-unit">V</span></div>
+        <div class="card-sub">Batas aman: 195V – 240V</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Arus Beban</div>
+        <div class="card-value"><span id="val-current">--</span><span class="card-unit">A</span></div>
+        <div class="card-sub">Frekuensi: <span id="val-freq">--</span> Hz</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Daya Aktif</div>
+        <div class="card-value"><span id="val-power">--</span><span class="card-unit">W</span></div>
+        <div class="card-sub">Power Factor: <span id="val-pf">--</span></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Total Energi PZEM</div>
+        <div class="card-value"><span id="val-energy">--</span><span class="card-unit">kWh</span></div>
+        <div class="card-sub">Akumulasi sensor</div>
+      </div>
+    </div>
+
+    <div class="section-label">Rekapitulasi Pemakaian Energi</div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-title">Pemakaian Hari Ini</div>
+        <div class="card-value"><span id="val-daily">--</span><span class="card-unit">kWh</span></div>
+        <div class="card-sub">Direset otomatis pukul 00:00</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Akumulasi Mingguan (7 Hari)</div>
+        <div class="card-value"><span id="val-weekly">--</span><span class="card-unit">kWh</span></div>
+        <div class="card-sub">Berdasarkan log RTC</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Akumulasi Bulanan (30 Hari)</div>
+        <div class="card-value"><span id="val-monthly">--</span><span class="card-unit">kWh</span></div>
+        <div class="card-sub">Berdasarkan log RTC</div>
+      </div>
+    </div>
+
+    <div class="section-label">Visualisasi Tren & Akumulasi</div>
+    <div class="grid-charts">
+      <div class="card">
+        <div class="card-title">Profil Daya (W) & Tegangan (V) Terhadap Waktu</div>
+        <div class="chart-box">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Perbandingan Energi (kWh)</div>
+        <div class="chart-box">
+          <canvas id="energyBarChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-label">Riwayat Pencatatan & Sinkronisasi (Store-and-Forward)</div>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Waktu (RTC)</th>
+            <th>Tegangan</th>
+            <th>Arus</th>
+            <th>Daya</th>
+            <th>PF</th>
+            <th>Harian</th>
+            <th>Mingguan</th>
+            <th>Bulanan</th>
+            <th>Kondisi</th>
+          </tr>
+        </thead>
+        <tbody id="log-table-body">
+          <tr>
+            <td colspan="9" class="empty-state">Belum ada catatan data. Pastikan ESP32 mengarah ke IP server ini.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allLogsCache = [];
+
+    // Inisialisasi Grafik Garis (Daya & Tegangan)
+    const trendCtx = document.getElementById('trendChart').getContext('2d');
+    const trendChart = new Chart(trendCtx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Daya (W)',
+            data: [],
+            borderColor: '#1f4e78',
+            backgroundColor: 'rgba(31, 78, 120, 0.08)',
+            borderWidth: 2,
+            tension: 0.2,
+            fill: true,
+            yAxisID: 'yPower'
+          },
+          {
+            label: 'Tegangan (V)',
+            data: [],
+            borderColor: '#637381',
+            borderDash: [4, 4],
+            borderWidth: 1.5,
+            tension: 0.2,
+            pointRadius: 2,
+            yAxisID: 'yVolt'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } }
+        },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+          yPower: {
+            type: 'linear',
+            position: 'left',
+            title: { display: true, text: 'Watt', font: { size: 10 } },
+            beginAtZero: true
+          },
+          yVolt: {
+            type: 'linear',
+            position: 'right',
+            title: { display: true, text: 'Volt', font: { size: 10 } },
+            suggestedMin: 180,
+            suggestedMax: 250,
+            grid: { drawOnChartArea: false }
+          }
+        }
+      }
+    });
+
+    // Inisialisasi Grafik Batang (Harian, Mingguan, Bulanan)
+    const barCtx = document.getElementById('energyBarChart').getContext('2d');
+    const energyBarChart = new Chart(barCtx, {
+      type: 'bar',
+      data: {
+        labels: ['Hari Ini', 'Mingguan', 'Bulanan'],
+        datasets: [{
+          label: 'Energi (kWh)',
+          data: [0, 0, 0],
+          backgroundColor: ['#1f4e78', '#3b6e9c', '#7a9ec2'],
+          borderRadius: 4,
+          barThickness: 36
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+          y: { beginAtZero: true, title: { display: true, text: 'kWh', font: { size: 10 } } }
+        }
+      }
+    });
+
+    async function fetchLogs() {
+      try {
+        const res = await fetch('/api/logs');
+        const data = await res.json();
+        if (!data || data.length === 0) return;
+
+        allLogsCache = data;
+        const latest = data[data.length - 1];
+
+        document.getElementById('val-voltage').textContent = Number(latest.voltage).toFixed(1);
+        document.getElementById('val-current').textContent = Number(latest.current).toFixed(3);
+        document.getElementById('val-power').textContent   = Number(latest.power).toFixed(1);
+        document.getElementById('val-energy').textContent  = Number(latest.energy_total).toFixed(3);
+        document.getElementById('val-freq').textContent    = Number(latest.frequency).toFixed(1);
+        document.getElementById('val-pf').textContent      = Number(latest.pf).toFixed(2);
+
+        const dKwh = Number(latest.kwh_daily);
+        const wKwh = Number(latest.kwh_weekly);
+        const mKwh = Number(latest.kwh_monthly);
+
+        document.getElementById('val-daily').textContent   = dKwh.toFixed(3);
+        document.getElementById('val-weekly').textContent  = wKwh.toFixed(3);
+        document.getElementById('val-monthly').textContent = mKwh.toFixed(3);
+
+        document.getElementById('last-sync').textContent =
+          `Pembaruan terakhir: ${latest.timestamp} (Total tersimpan: ${data.length} entri)`;
+
+        const statusEl = document.getElementById('system-status');
+        if (latest.anomaly === true || latest.anomaly === 1) {
+          statusEl.textContent = 'Status: Anomali Tegangan';
+          statusEl.className = 'status-pill anomaly';
+        } else {
+          statusEl.textContent = 'Status: Normal';
+          statusEl.className = 'status-pill normal';
+        }
+
+        // Perbarui Grafik Garis (ambil 30 titik terakhir agar mudah dibaca)
+        const sliceData = data.slice(-30);
+        trendChart.data.labels = sliceData.map(item => item.timestamp.split(' ')[1] || item.timestamp);
+        trendChart.data.datasets[0].data = sliceData.map(item => Number(item.power));
+        trendChart.data.datasets[1].data = sliceData.map(item => Number(item.voltage));
+        trendChart.update();
+
+        // Perbarui Grafik Batang Rekap kWh
+        energyBarChart.data.datasets[0].data = [dKwh, wKwh, mKwh];
+        energyBarChart.update();
+
+        // Perbarui Tabel Riwayat
+        const tbody = document.getElementById('log-table-body');
+        const recent = [...data].reverse().slice(0, 50);
+
+        tbody.innerHTML = recent.map(row => {
+          const isWarn = row.anomaly === true || row.anomaly === 1;
+          return `
+            <tr class="${isWarn ? 'row-anomaly' : ''}">
+              <td>${row.timestamp}</td>
+              <td>${Number(row.voltage).toFixed(1)} V</td>
+              <td>${Number(row.current).toFixed(3)} A</td>
+              <td>${Number(row.power).toFixed(1)} W</td>
+              <td>${Number(row.pf).toFixed(2)}</td>
+              <td>${Number(row.kwh_daily).toFixed(3)} kWh</td>
+              <td>${Number(row.kwh_weekly).toFixed(3)} kWh</td>
+              <td>${Number(row.kwh_monthly).toFixed(3)} kWh</td>
+              <td>
+                <span class="badge ${isWarn ? 'badge-warn' : 'badge-ok'}">
+                  ${isWarn ? 'Anomali' : 'Normal'}
+                </span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error('Gagal mengambil data:', err);
+      }
+    }
+
+    function exportCSV() {
+      if (allLogsCache.length === 0) {
+        alert('Belum ada data untuk diunduh.');
+        return;
+      }
+      const headers = ['Timestamp', 'Voltage(V)', 'Current(A)', 'Power(W)', 'Energy_Total(kWh)', 'Frequency(Hz)', 'PF', 'Daily(kWh)', 'Weekly(kWh)', 'Monthly(kWh)', 'Anomaly'];
+      const rows = allLogsCache.map(r => [
+        r.timestamp, r.voltage, r.current, r.power, r.energy_total,
+        r.frequency, r.pf, r.kwh_daily, r.kwh_weekly, r.kwh_monthly, r.anomaly ? 1 : 0
+      ].join(','));
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', 'audit_energi_export.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function clearLogs() {
+      if (!confirm('Hapus seluruh riwayat log di dashboard?')) return;
+      await fetch('/api/logs', { method: 'DELETE' });
+      location.reload();
+    }
+
+    fetchLogs();
+    setInterval(fetchLogs, 2000);
+  </script>
+</body>
+</html>
