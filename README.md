@@ -18,7 +18,7 @@ Prototipe sistem pemantauan kualitas daya dan audit energi berbasis **ESP32** de
 | :--- | :--- | :--- |
 | ESP32 DevKit V1 | Main Controller | Onboard LED di `GPIO 2` |
 | PZEM-004T v3.0 + Split-Core CT | Sensor Daya AC | Tegangan, arus, daya, dan energi |
-| RTC DS3231 | I2C | `SDA=21`, `SCL=22`, `VCC`, `GND` (pakai sisi SCL/SDA/GND/VCC, bukan 32K/SQW) |
+| RTC DS3231 | I2C | `SDA=21`, `SCL=22`, `VCC`, `GND` |
 | MicroSD Card Adapter | SPI | `CS=5`, `SCK=18`, `MOSI=23`, `MISO=19` (format FAT32) |
 
 ## Arsitektur Perangkat Lunak
